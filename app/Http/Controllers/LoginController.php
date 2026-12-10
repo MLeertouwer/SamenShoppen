@@ -17,6 +17,12 @@ class LoginController extends Controller
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
+            $user = Auth::user();
+
+            if ($user->email === 'admin@AH.nl') {
+                return redirect()->intended('/AHdashboard');
+            }
+
             if (Auth::user()->hasRole('beheerder')) {
                 return redirect()->intended('/dashboard');
             }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\ahDashboardController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MemberHomeController;
 use App\Http\Controllers\MemberSuggestionsController;
@@ -47,6 +48,14 @@ Route::get('/dashboard', [AdminDashboardController::class, 'index'])
 Route::get('/aanvragen', [AdminDashboardController::class, 'showRequests'])
     ->name('aanvragen')
     ->middleware('role:beheerder');
+
+Route::get('/AHdashboard', [ahDashboardController::class, 'index'])
+    ->name('AHdashboard')
+    ->middleware('role:beheerder');
+
+Route::post('/winkel-dashboard/kortingscode', [ahDashboardController::class, 'storeDiscount'])
+    ->middleware('auth')
+    ->name('winkel.korting.opslaan');
 
 /**
 - Routes voor de rides.

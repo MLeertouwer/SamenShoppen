@@ -3,21 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\PassengerStatus;
-use App\Http\Controllers\Controller;
 use App\Models\Membership;
-use App\Models\User;
 use App\Models\Ride;
 use App\Models\RidePassenger;
 use App\Models\ShoppingList;
-
-use Illuminate\Validation\Rule;
-
+use App\Models\StoreDiscount;
+use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
-
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class RideController extends Controller
 {
@@ -44,7 +40,7 @@ class RideController extends Controller
 
             if ($statusValue !== 'verlopen') {
                 $approvedPassengersCount = $ride->passengers
-                    ->where('pivot.status', \App\Enums\PassengerStatus::APPROVED->value)
+                    ->where('pivot.status', PassengerStatus::APPROVED->value)
                     ->count();
 
                 // Als de rit vol zit
@@ -69,7 +65,6 @@ class RideController extends Controller
         return view('rides.index', compact('ridesPerDay', 'month', 'year', 'selectedDate'));
     }
 
-
     public function show($id)
     {
         // 1. Haal het Ride object op
@@ -81,7 +76,7 @@ class RideController extends Controller
         // 3. Haal het actieve lidmaatschap op van de ingelogde user
         $membership = Membership::where('user_id', auth()->id())->first();
 
-        // 4. Check of de ingelogde user de driver van de rit is 
+        // 4. Check of de ingelogde user de driver van de rit is
         $isDriver = $membership && ($ride->driver_id === $membership->id);
 
         // 5. Check of de ingelogde user al een passagier is
@@ -95,6 +90,14 @@ class RideController extends Controller
         $approvedPassengers = $ride->passengers->where('pivot.status', PassengerStatus::APPROVED->value);
         $pendingRequests = $ride->passengers->where('pivot.status', PassengerStatus::PENDING->value);
 
+        // 7. Match ritbestemming met opgeslagen winkelkorting
+        $haystack = strtolower(trim(($ride->destination_store ?? '').' '.($ride->destination_address ?? '')));
+        $discount = StoreDiscount::all()->first(function ($item) use ($haystack) {
+            $needle = strtolower(trim($item->store_name ?? ''));
+
+            return $needle !== '' && str_contains($haystack, $needle);
+        });
+
         // 7. Geef alle variabelen door naar de view
         return view('rides.show', compact(
             'ride',
@@ -102,10 +105,10 @@ class RideController extends Controller
             'currentUserStatus',
             'approvedPassengers',
             'pendingRequests',
-            'isGrocery'
+            'isGrocery',
+            'discount'
         ));
     }
-
 
     /**
      * Toon het formulier om een nieuwe rit aan te maken.
@@ -121,7 +124,6 @@ class RideController extends Controller
         return view('rides.create');
     }
 
-
     /**
      * Valideer de data en sla de rit op in de database.
      */
@@ -129,22 +131,22 @@ class RideController extends Controller
     {
         // 1. Valideer de invoer van het formulier
         $validated = $request->validate([
-            'destination_store'     => 'nullable|string|max:255',
-            'destination_address'   => 'required|string|max:255',
+            'destination_store' => 'nullable|string|max:255',
+            'destination_address' => 'required|string|max:255',
             'destination_longitude' => 'required|numeric',
-            'destination_latitude'  => 'required|numeric',
-            'departure_address'     => 'nullable|string|max:255',
-            'departure_longitude'   => 'nullable|numeric',
-            'departure_latitude'    => 'nullable|numeric',
-            'departure_time'        => 'required|date|after:now',
-            'is_grocery_only'       => 'required|boolean',
-            'max_passengers'        => 'required|integer|min:1',
+            'destination_latitude' => 'required|numeric',
+            'departure_address' => 'nullable|string|max:255',
+            'departure_longitude' => 'nullable|numeric',
+            'departure_latitude' => 'nullable|numeric',
+            'departure_time' => 'required|date|after:now',
+            'is_grocery_only' => 'required|boolean',
+            'max_passengers' => 'required|integer|min:1',
         ]);
 
         // 2. Haal het actieve lidmaatschap van de ingelogde gebruiker op
         $membership = Membership::where('user_id', Auth::id())->first();
 
-        if (!$membership) {
+        if (! $membership) {
             return redirect()->back()->with('error', 'Je moet een actief lidmaatschap hebben om een rit aan te maken.');
         }
 
@@ -167,18 +169,18 @@ class RideController extends Controller
 
         // 1. Valideer de data uit de request
         $validated = $request->validate([
-            'delivery_address'     => 'nullable|string|max:255',
+            'delivery_address' => 'nullable|string|max:255',
             'is_delivery_request' => 'nullable|boolean',
-            'note'                => 'nullable|string|max:1000',
-            'items'               => 'nullable|array',
-            'items.*.name'        => 'required_with:items|string|max:255',
-            'items.*.quantity'    => 'required_with:items|integer|min:1',
+            'note' => 'nullable|string|max:1000',
+            'items' => 'nullable|array',
+            'items.*.name' => 'required_with:items|string|max:255',
+            'items.*.quantity' => 'required_with:items|integer|min:1',
         ]);
 
         $ride = Ride::findOrFail($id);
 
-        // 2. Check of de gebruiker een actief lidmaatschap heeft 
-        if (!auth()->user()->hasApprovedMembership()) {
+        // 2. Check of de gebruiker een actief lidmaatschap heeft
+        if (! auth()->user()->hasApprovedMembership()) {
             return redirect()->back()->with('error', 'Je hebt een actief lidmaatschap nodig om mee te rijden.');
         }
 
@@ -213,7 +215,7 @@ class RideController extends Controller
         // We gebruiken hier een DB Transaction omdat er meerdere dingen worden opgeslagen. Een DB Transaction zorgt ervoor dat de hele functie wordt gerollbackt als er een error optreed.
         DB::transaction(function () use ($ride, $membership, $validated) {
 
-            // Stap A: Passagier opslaan of bijwerken 
+            // Stap A: Passagier opslaan of bijwerken
             $passenger = RidePassenger::updateOrCreate(
                 [
                     'ride_id' => $ride->id,
@@ -222,7 +224,7 @@ class RideController extends Controller
                 [
                     'status' => PassengerStatus::PENDING->value,
                     'delivery_address' => $validated['delivery_address'] ?? null,
-                    'note'             => $validated['note'] ?? null,
+                    'note' => $validated['note'] ?? null,
                 ]
             );
 
@@ -232,12 +234,12 @@ class RideController extends Controller
                 $passenger->shoppingList->delete();
             }
 
-            // Stap C: Nieuwe boodschappenlijst + artikelen opslaan 
-            if (!empty($validated['items'])) {
+            // Stap C: Nieuwe boodschappenlijst + artikelen opslaan
+            if (! empty($validated['items'])) {
                 $shoppingList = $passenger->shoppingList()->create([
                     'title' => 'Boodschappenlijst',
                     'is_delivery_request' => $validated['is_delivery_request'] ?? false,
-                    'note'             => $validated['note'] ?? null,
+                    'note' => $validated['note'] ?? null,
                 ]);
 
                 foreach ($validated['items'] as $item) {

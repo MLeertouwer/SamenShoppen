@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use App\Models\Membership;
+use App\Models\User;
 use Illuminate\Database\Seeder;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 class RoleSeeder extends Seeder
 {
@@ -29,7 +29,7 @@ class RoleSeeder extends Seeder
             'give_feedback',
             'pay_contribution',
             'create_payment_request',
-            'view_opening_hours'
+            'view_opening_hours',
         ];
 
         // Maak de permissies voor de beheerders in een array
@@ -38,7 +38,7 @@ class RoleSeeder extends Seeder
             'handle_complaints',
             'manage_users',
             'manage_chats',
-            'view_statistics'
+            'view_statistics',
         ];
 
         // Permissies uit de array toevoegen
@@ -68,14 +68,13 @@ class RoleSeeder extends Seeder
         // Nu bestaat de user gegarandeerd, dus kunnen we de rol toewijzen
         $user->assignRole($role_beheerder);
 
-
         // Maak een actief lidmaatschap aan voor de beheerder
         Membership::firstOrCreate(
             ['user_id' => $user->id],
             [
-                'status'            => 'active',
-                'approved_by'       => $user->id, // Goedgekeurd door zichzelf/systeem
-                'paid_contribution' => false,      // Of false, afhankelijk van wat je wilt
+                'status' => 'active',
+                'approved_by' => $user->id,
+                'paid_contribution' => false,
             ]
         );
 
@@ -94,9 +93,32 @@ class RoleSeeder extends Seeder
         Membership::firstOrCreate(
             ['user_id' => $testUser->id],
             [
-                'status'            => 'active',
-                'approved_by'       => 1,
+                'status' => 'active',
+                'approved_by' => 1,
                 'paid_contribution' => true,
+            ]
+        );
+
+        $role_admin = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+
+        $ahUser = User::firstOrCreate(
+            ['email' => 'admin@AH.nl'],
+            [
+                'name' => 'Albert Heijn Beheerder',
+                'address' => 'Provincialeweg 11, Zaandam',
+                'phone' => '0611223344',
+                'password' => bcrypt('wachtwoord123'),
+            ]
+        );
+
+        $ahUser->assignRole([$role_beheerder->id]);
+
+        Membership::firstOrCreate(
+            ['user_id' => $ahUser->id],
+            [
+                'status' => 'active',
+                'approved_by' => $user->id,
+                'paid_contribution' => false,
             ]
         );
     }

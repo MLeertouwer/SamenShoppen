@@ -325,6 +325,49 @@
 
         </div>
 
+@php
+    $isApprovedPassenger = $currentUserStatus === \App\Enums\PassengerStatus::APPROVED->value;
+    $canSeeDiscount = $discount && ($isDriver || $isApprovedPassenger);
+@endphp
+
+
+    
+@if($canSeeDiscount)
+    <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 md:p-5 shadow-xs">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <span class="inline-block text-[11px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                    Winkelactie · {{ $discount->store_name }}
+                </span>
+
+                @if ($discount->promo_text)
+                    <p class="text-sm font-medium text-gray-800 mt-2">
+                        {{ $discount->promo_text }}
+                    </p>
+                @endif
+
+                @if ($discount->starts_at || $discount->ends_at)
+                    <p class="text-xs text-amber-900/80 mt-2">
+                        Geldig
+                        @if ($discount->starts_at)
+                            vanaf <span class="font-semibold">{{ $discount->starts_at->locale('nl')->isoFormat('D MMM YYYY HH:mm') }}</span>
+                        @endif
+                        @if ($discount->ends_at)
+                            tot <span class="font-semibold">{{ $discount->ends_at->locale('nl')->isoFormat('D MMM YYYY HH:mm') }}</span>
+                        @endif
+                    </p>
+                @endif
+            </div>
+
+            <div class="flex-shrink-0">
+                <span class="block text-[11px] font-semibold text-gray-500 mb-1 sm:text-right">Kortingscode</span>
+                <span class="inline-block font-mono text-sm font-bold text-gray-900 bg-white border border-amber-300 px-3.5 py-1.5 rounded-xl shadow-2xs select-all">
+                    {{ $discount->code }}
+                </span>
+            </div>
+        </div>
+    </div>
+@endif
         <!-- Passagiers & Aanmeldingen -->
         <div class="bg-white rounded-2xl p-5 md:p-6 shadow-sm border border-gray-100 space-y-6">
 
@@ -405,7 +448,6 @@
                     </a>
                 </div>
                 @endif
-
             </div>
             @empty
             <p class="text-xs text-gray-400 italic">Nog geen passagiers aangemeld.</p>
